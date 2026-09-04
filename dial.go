@@ -14,7 +14,6 @@ package net
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"internal/bytealg"
 	"syscall"
@@ -222,8 +221,15 @@ type ListenConfig struct {
 //
 // The ctx argument is used while resolving the address on which to listen;
 // it does not affect the returned Listener.
+//
+// TINYGO: the configuration's fields are not honoured — there is no control
+// function, no keep-alive tuning and no multipath TCP here — so this is
+// Listen with a context it does not need: the address is resolved without a
+// lookup a context could cancel. It exists because net/http's Server, and
+// anything else written against the standard library, listens through a
+// ListenConfig rather than the bare function.
 func (lc *ListenConfig) Listen(ctx context.Context, network, address string) (Listener, error) {
-	return nil, errors.New("dial:ListenConfig:Listen not implemented")
+	return Listen(network, address)
 }
 
 // ListenPacket announces on the local network address.
@@ -233,8 +239,11 @@ func (lc *ListenConfig) Listen(ctx context.Context, network, address string) (Li
 //
 // The ctx argument is used while resolving the address on which to listen;
 // it does not affect the returned PacketConn.
+//
+// TINYGO: as Listen above, the configuration is not honoured and the context
+// is not needed; the packet networks ListenPacket supports are its own.
 func (lc *ListenConfig) ListenPacket(ctx context.Context, network, address string) (PacketConn, error) {
-	return nil, errors.New("dial:ListenConfig:ListenPacket not implemented")
+	return ListenPacket(network, address)
 }
 
 func parseNetwork(ctx context.Context, network string, needsProto bool) (afnet string, proto int, err error) {
