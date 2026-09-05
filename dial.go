@@ -14,6 +14,7 @@ package net
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"internal/bytealg"
 	"syscall"
@@ -221,15 +222,20 @@ type ListenConfig struct {
 //
 // The ctx argument is used while resolving the address on which to listen;
 // it does not affect the returned Listener.
-//
-// TINYGO: the configuration's fields are not honoured — there is no control
-// function, no keep-alive tuning and no multipath TCP here — so this is
-// Listen with a context it does not need: the address is resolved without a
-// lookup a context could cancel. It exists because net/http's Server, and
-// anything else written against the standard library, listens through a
-// ListenConfig rather than the bare function.
+// TINYGO: netdev.go has no lookup cancellation or socket control hook.
+// Context is checked before and after lookup. Default socket options apply.
 func (lc *ListenConfig) Listen(ctx context.Context, network, address string) (Listener, error) {
-	return Listen(network, address)
+	if err := lc.checkListenConfig(ctx, true); err != nil {
+		return nil, &OpError{Op: "listen", Net: network, Err: err}
+	}
+	laddr, err := ResolveTCPAddr(network, address)
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, &OpError{Op: "listen", Net: network, Addr: laddr, Err: err}
+	}
+	return listenTCP(laddr)
 }
 
 // ListenPacket announces on the local network address.
@@ -239,11 +245,35 @@ func (lc *ListenConfig) Listen(ctx context.Context, network, address string) (Li
 //
 // The ctx argument is used while resolving the address on which to listen;
 // it does not affect the returned PacketConn.
-//
-// TINYGO: as Listen above, the configuration is not honoured and the context
-// is not needed; the packet networks ListenPacket supports are its own.
+// TINYGO: netdev.go has no lookup cancellation or socket control hook.
+// Context is checked before and after lookup. Default socket options apply.
 func (lc *ListenConfig) ListenPacket(ctx context.Context, network, address string) (PacketConn, error) {
-	return ListenPacket(network, address)
+	if err := lc.checkListenConfig(ctx, false); err != nil {
+		return nil, &OpError{Op: "listen", Net: network, Err: err}
+	}
+	switch network {
+	case "udp", "udp4":
+	default:
+		return nil, fmt.Errorf("Network %s not supported", network)
+	}
+	laddr, err := ResolveUDPAddr(network, address)
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, &OpError{Op: "listen", Net: network, Addr: laddr, Err: err}
+	}
+	return ListenUDP(network, laddr)
+}
+
+func (lc *ListenConfig) checkListenConfig(ctx context.Context, stream bool) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if lc.Control != nil || stream && (lc.KeepAlive != 0 || lc.KeepAliveConfig.Enable) {
+		return fmt.Errorf("net: ListenConfig socket options: %w", errors.ErrUnsupported)
+	}
+	return nil
 }
 
 func parseNetwork(ctx context.Context, network string, needsProto bool) (afnet string, proto int, err error) {
