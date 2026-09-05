@@ -221,12 +221,8 @@ func (*hostNetdev) Recv(sockfd int, buf []byte, flags int, deadline time.Time) (
 }
 
 func (*hostNetdev) Close(sockfd int) error {
-	// close alone does not wake a thread blocked in accept or recv on this
-	// socket: on Linux the wait outlives the descriptor, so a listener's
-	// Close would leave its Accept loop hanging and a server would never
-	// stop. shutdown ends every wait on the socket first, with the error
-	// a caller expects from a closed listener or connection. A socket that
-	// was never connected answers ENOTCONN, which is nothing to report.
+	// Stop blocked I/O before close. Linux close(2), NOTES describes the wait.
+	// https://man7.org/linux/man-pages/man2/close.2.html
 	_ = syscall.Shutdown(sockfd, syscall.SHUT_RDWR)
 	return syscall.Close(sockfd)
 }
