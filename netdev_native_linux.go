@@ -4,6 +4,14 @@ package net
 
 import "syscall"
 
+func hostSocket(domain, stype, protocol int) (int, error) {
+	return syscall.Socket(domain, stype|syscall.SOCK_CLOEXEC, protocol)
+}
+
+func hostAccept(fd int) (int, syscall.Sockaddr, error) {
+	return syscall.Accept4(fd, syscall.SOCK_CLOEXEC)
+}
+
 // setSockDefaults applies the socket options the host netdev wants on every
 // socket it hands out. On linux that is only SO_REUSEADDR on stream sockets,
 // which allows a quick rebind of a listening socket (e.g. restarting a server)

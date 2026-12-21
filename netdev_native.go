@@ -61,7 +61,7 @@ func (*hostNetdev) Addr() (netip.Addr, error) {
 	// Determine the address of the interface that would be used to reach the
 	// public internet by "connecting" a UDP socket (no packets are sent) and
 	// reading back the chosen local address.
-	fd, err := syscall.Socket(syscall.AF_INET, syscall.SOCK_DGRAM, 0)
+	fd, err := hostSocket(syscall.AF_INET, syscall.SOCK_DGRAM, 0)
 	if err != nil {
 		return netip.Addr{}, err
 	}
@@ -94,7 +94,7 @@ func (*hostNetdev) Socket(domain, stype, protocol int) (int, error) {
 		protocol = syscall.IPPROTO_TCP
 	}
 
-	fd, err := syscall.Socket(domain, stype, protocol)
+	fd, err := hostSocket(domain, stype, protocol)
 	if err != nil {
 		return -1, err
 	}
@@ -140,7 +140,7 @@ func (*hostNetdev) Accept(sockfd int) (int, netip.AddrPort, error) {
 		// A blocking accept is interrupted by any signal the runtime delivers
 		// (the threads scheduler uses one to stop the world for a GC cycle), so
 		// retry rather than reporting a failure the caller cannot act on.
-		nfd, sa, err = syscall.Accept(sockfd)
+		nfd, sa, err = hostAccept(sockfd)
 		if err == syscall.EINTR {
 			continue
 		}
@@ -492,7 +492,7 @@ func dnsQuery(server string, query []byte, id uint16, qtype uint16) (netip.Addr,
 		return netip.Addr{}, err
 	}
 
-	fd, err := syscall.Socket(syscall.AF_INET, syscall.SOCK_DGRAM, 0)
+	fd, err := hostSocket(syscall.AF_INET, syscall.SOCK_DGRAM, 0)
 	if err != nil {
 		return netip.Addr{}, err
 	}

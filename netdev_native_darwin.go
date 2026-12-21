@@ -4,6 +4,14 @@ package net
 
 import "syscall"
 
+func hostSocket(domain, stype, protocol int) (int, error) {
+	return syscall.Socket(domain, stype, protocol)
+}
+
+func hostAccept(fd int) (int, syscall.Sockaddr, error) {
+	return syscall.Accept(fd)
+}
+
 // setSockDefaults applies the socket options the host netdev wants on every
 // socket it hands out.
 //
